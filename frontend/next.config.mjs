@@ -15,8 +15,6 @@ const nextConfig = {
       })),
     ];
   },
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {
