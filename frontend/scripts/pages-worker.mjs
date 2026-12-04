@@ -5,6 +5,10 @@ const backendPaths = ["/api", "/media", "/uploads", "/socket.io"];
 export default {
   fetch(request, env, context) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/_next/static/")) {
+      return env.ASSETS.fetch(request);
+    }
+
     const isBackendRequest = backendPaths.some(
       (path) => url.pathname === path || url.pathname.startsWith(path + "/"),
     );
