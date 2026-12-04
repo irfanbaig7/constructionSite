@@ -2,5 +2,10 @@
   "name": "constructionsite",
   "pages_build_output_dir": "./.open-next/pages",
   "compatibility_date": "2026-11-29",
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "API_PROXY_TARGET": "https://siteproof-api-1jis.onrender.com"
+  }
 }

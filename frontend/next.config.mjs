@@ -3,6 +3,7 @@ const proxiedPaths = ["/api", "/media", "/uploads"];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: process.env.CF_PAGES === "1" ? { NEXT_PUBLIC_API_URL: "/api" } : {},
   async rewrites() {
     if (!apiProxyTarget) return [];
     const { origin } = new URL(apiProxyTarget);
