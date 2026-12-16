@@ -36,13 +36,15 @@ test("API rejects anonymous project and photo requests, forged webhooks and cros
 test("production requires HTTPS, provider settings and Razorpay test mode", () => {
     const config = {
         NODE_ENV: "production", CLIENT_ORIGIN: "https://app.example.test", PUBLIC_API_URL: "https://api.example.test",
-        CLOUDINARY_CLOUD_NAME: "set", CLOUDINARY_API_KEY: "set",
-        CLOUDINARY_API_SECRET: "set", RAZORPAY_KEY_ID: "rzp_test_example", RAZORPAY_KEY_SECRET: "set",
+        IMAGEKIT_URL_ENDPOINT: "https://ik.imagekit.io/siteproof", IMAGEKIT_PRIVATE_KEY: "set",
+        RAZORPAY_KEY_ID: "rzp_test_example", RAZORPAY_KEY_SECRET: "set",
         RAZORPAY_WEBHOOK_SECRET: "set",
     };
     assert.deepEqual(productionConfigErrors(config), []);
+    assert.deepEqual(productionConfigErrors({ ...config, IMAGEKIT_URL_ENDPOINT: "http://example.test" }),
+        ["IMAGEKIT_URL_ENDPOINT must be an HTTPS delivery endpoint"]);
     assert.deepEqual(productionConfigErrors({ ...config, RAZORPAY_KEY_ID: "rzp_live_example" }), ["RAZORPAY_KEY_ID must be a test-mode key"]);
-    assert.ok(productionConfigErrors({ ...config, PUBLIC_API_URL: "http://localhost:5000/api", CLOUDINARY_API_KEY: "" }).length === 2);
+    assert.ok(productionConfigErrors({ ...config, PUBLIC_API_URL: "http://localhost:5000/api", IMAGEKIT_PRIVATE_KEY: "" }).length === 2);
 });
 
 test("project queries match homeowner email and scope contractors by account", () => {

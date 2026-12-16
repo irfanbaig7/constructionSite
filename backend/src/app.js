@@ -53,7 +53,7 @@ app.get("/uploads/:projectId/:filename", requireAuth, loadProject(), projectPhot
     });
 });
 app.get("/media/:projectId/:filename", requireAuth, loadProject(), projectPhoto, (req, res) => {
-    res.redirect(photoDownloadUrl(`siteproof/${req.project.id}/${req.params.filename.slice(0, -4)}`));
+    res.redirect(photoDownloadUrl(req.project.id, req.params.filename));
 });
 app.get("/api/health", (_req, res) => {
     const ok = mongoose.connection.readyState === 1;

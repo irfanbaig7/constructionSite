@@ -12,16 +12,15 @@ const schema = z.object({
     RAZORPAY_KEY_ID: z.string().optional(),
     RAZORPAY_KEY_SECRET: z.string().optional(),
     RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
-    CLOUDINARY_CLOUD_NAME: z.string().optional(),
-    CLOUDINARY_API_KEY: z.string().optional(),
-    CLOUDINARY_API_SECRET: z.string().optional(),
+    IMAGEKIT_URL_ENDPOINT: z.string().trim().optional(),
+    IMAGEKIT_PRIVATE_KEY: z.string().trim().optional(),
 });
 
 export function productionConfigErrors(config) {
     if (config.NODE_ENV !== "production") return [];
     const required = [
-        "PUBLIC_API_URL", "CLOUDINARY_CLOUD_NAME",
-        "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET",
+        "PUBLIC_API_URL", "IMAGEKIT_URL_ENDPOINT", "IMAGEKIT_PRIVATE_KEY",
+        "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET",
         "RAZORPAY_WEBHOOK_SECRET",
     ];
     const errors = required.filter((key) => !config[key]?.trim()).map((key) => `${key} is required`);
@@ -30,6 +29,11 @@ export function productionConfigErrors(config) {
         const url = URL.parse(config.PUBLIC_API_URL);
         if (!url || url.protocol !== "https:" || url.href !== `${url.origin}/`)
             errors.push("PUBLIC_API_URL must be an HTTPS origin without an API path");
+    }
+    if (config.IMAGEKIT_URL_ENDPOINT) {
+        const endpoint = URL.parse(config.IMAGEKIT_URL_ENDPOINT);
+        if (!endpoint || endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash)
+            errors.push("IMAGEKIT_URL_ENDPOINT must be an HTTPS delivery endpoint");
     }
     if (config.RAZORPAY_KEY_ID && !config.RAZORPAY_KEY_ID.startsWith("rzp_test_"))
         errors.push("RAZORPAY_KEY_ID must be a test-mode key");
