@@ -13,11 +13,16 @@ test("ImageKit stores a private JPEG and signs the matching path", async (t) => 
     });
 
     const requests = [];
+    let uploadStatus = 200;
     t.mock.method(globalThis, "fetch", async (input, options) => {
         const request = new Request(input, options);
         if (request.url === "data:,") return new Response();
         requests.push(request);
-        if (request.method === "POST") return Response.json({ fileId: "test-file-id" });
+        if (request.method === "POST") {
+            return uploadStatus === 200
+                ? Response.json({ fileId: "test-file-id" })
+                : Response.json({ message: "Synthetic provider error" }, { status: uploadStatus });
+        }
         return new Response(null, { status: 204 });
     });
 
@@ -47,4 +52,11 @@ test("ImageKit stores a private JPEG and signs the matching path", async (t) => 
     await deleteUploadedPhoto(photo);
     assert.equal(requests[1].method, "DELETE");
     assert.equal(requests[1].url, "https://api.imagekit.io/v1/files/test-file-id");
+
+    uploadStatus = 401;
+    await assert.rejects(saveImage(png, projectId), {
+        status: 502,
+        code: "IMAGEKIT_UPLOAD_HTTP_401",
+        message: "Photo upload failed. Please try again.",
+    });
 });

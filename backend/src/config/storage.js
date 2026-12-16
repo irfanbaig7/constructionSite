@@ -3,7 +3,7 @@ import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import sharp from "sharp";
-import ImageKit, { toFile } from "@imagekit/nodejs";
+import ImageKit, { APIConnectionError, APIConnectionTimeoutError, APIError, toFile } from "@imagekit/nodejs";
 import { env } from "./env.js";
 import { HttpError } from "../utils/errors.js";
 
@@ -47,8 +47,17 @@ export async function saveImage(buffer, folder) {
             });
             if (!fileId) throw new Error("ImageKit response did not include a file ID");
             return { url: base + "/media/" + folder + "/" + name, publicId: fileIdPrefix + fileId };
-        } catch {
-            throw new HttpError(502, "Photo upload failed. Please try again.");
+        } catch (error) {
+            const failure = new HttpError(502, "Photo upload failed. Please try again.");
+            failure.code = "IMAGEKIT_UPLOAD_FAILED";
+            if (error instanceof APIError && error.status) {
+                failure.code = "IMAGEKIT_UPLOAD_HTTP_" + error.status;
+            } else if (error instanceof APIConnectionTimeoutError) {
+                failure.code = "IMAGEKIT_UPLOAD_TIMEOUT";
+            } else if (error instanceof APIConnectionError) {
+                failure.code = "IMAGEKIT_UPLOAD_CONNECTION_ERROR";
+            }
+            throw failure;
         }
     }
     if (env.NODE_ENV === "production") throw new HttpError(503, "Persistent photo storage is unavailable.");
