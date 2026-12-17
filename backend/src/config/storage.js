@@ -24,6 +24,34 @@ export function photoDownloadUrl(projectId, filename) {
     });
 }
 
+const rejectionReasons = [
+    [/storage limit|upload limit|quota|limit exceeded/i, "quota", "Photo upload is blocked by the ImageKit upload or storage limit."],
+    [/account.{0,32}(?:disabled|suspended|blocked|inactive|restricted)|(?:disabled|suspended|blocked).{0,32}account/i,
+        "account", "ImageKit has restricted uploads for this account."],
+    [/path policy|upload policy|folder policy/i, "policy", "ImageKit policy blocked this photo upload."],
+    [/permission|read.only|not allowed to upload|not authorized to perform/i, "permissions", "The ImageKit key needs permission to upload photos."],
+    [/api key|private key|credentials|authenticat/i, "credentials", "ImageKit rejected the configured upload key."],
+];
+
+function imageKitUploadError(error) {
+    const fallback = "Photo upload failed. Please try again.";
+    if (error instanceof APIError && error.status) {
+        const details = typeof error.error?.message === "string" ? error.error.message : "";
+        const reason = rejectionReasons.find(([pattern]) => pattern.test(details));
+        const failure = new HttpError(502, reason?.[2] ?? fallback);
+        failure.code = "IMAGEKIT_UPLOAD_HTTP_" + error.status;
+        failure.providerReason = reason?.[1] ?? (details ? "unclassified" : "no-json-message");
+        const requestId = error.headers?.get("x-ik-requestid");
+        if (requestId && /^[\w-]{1,128}$/.test(requestId)) failure.providerRequestId = requestId;
+        return failure;
+    }
+
+    const failure = new HttpError(502, fallback);
+    failure.code = error instanceof APIConnectionTimeoutError ? "IMAGEKIT_UPLOAD_TIMEOUT"
+        : error instanceof APIConnectionError ? "IMAGEKIT_UPLOAD_CONNECTION_ERROR" : "IMAGEKIT_UPLOAD_FAILED";
+    return failure;
+}
+
 export async function saveImage(buffer, folder) {
     let out;
     try {
@@ -48,16 +76,7 @@ export async function saveImage(buffer, folder) {
             if (!fileId) throw new Error("ImageKit response did not include a file ID");
             return { url: base + "/media/" + folder + "/" + name, publicId: fileIdPrefix + fileId };
         } catch (error) {
-            const failure = new HttpError(502, "Photo upload failed. Please try again.");
-            failure.code = "IMAGEKIT_UPLOAD_FAILED";
-            if (error instanceof APIError && error.status) {
-                failure.code = "IMAGEKIT_UPLOAD_HTTP_" + error.status;
-            } else if (error instanceof APIConnectionTimeoutError) {
-                failure.code = "IMAGEKIT_UPLOAD_TIMEOUT";
-            } else if (error instanceof APIConnectionError) {
-                failure.code = "IMAGEKIT_UPLOAD_CONNECTION_ERROR";
-            }
-            throw failure;
+            throw imageKitUploadError(error);
         }
     }
     if (env.NODE_ENV === "production") throw new HttpError(503, "Persistent photo storage is unavailable.");
