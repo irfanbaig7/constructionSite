@@ -30,7 +30,7 @@ test("contractor and homeowner release journey", { timeout: 600_000 }, async (t)
         JWT_SECRET: "fixture-secret-unused-by-any-real-environment",
         RAZORPAY_KEY_ID: "rzp_test_fixture", RAZORPAY_KEY_SECRET: paymentSecret,
         RAZORPAY_WEBHOOK_SECRET: webhookSecret,
-        IMAGEKIT_URL_ENDPOINT: "", IMAGEKIT_PRIVATE_KEY: "",
+        CLOUDINARY_CLOUD_NAME: "", CLOUDINARY_API_KEY: "", CLOUDINARY_API_SECRET: "",
         PUBLIC_API_URL: "",
     });
     const { default: app } = await import("../src/app.js");

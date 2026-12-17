@@ -19,11 +19,7 @@ export function errorHandler(err, _req, res, _next) {
     else if (err?.type === "entity.too.large") [status, message] = [413, "Request is too large."];
 
     if (status >= 500) _req.log?.error({
-        errorName: err.name,
-        errorCode: err.code,
-        status,
-        providerReason: err.providerReason,
-        providerRequestId: err.providerRequestId,
+        errorName: err.name, errorCode: err.code, status, providerMessage: err.providerMessage,
     }, "API request failed");
     res.status(status).json({ message });
 }
