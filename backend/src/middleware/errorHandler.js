@@ -21,7 +21,5 @@ export function errorHandler(err, _req, res, _next) {
     if (status >= 500) _req.log?.error({
         errorName: err.name, errorCode: err.code, status, providerMessage: err.providerMessage,
     }, "API request failed");
-    if (typeof err.code === "string" && err.code.startsWith("CLOUDINARY_"))
-        message += ` (${err.code}${err.providerMessage ? ": " + err.providerMessage : ""})`;
     res.status(status).json({ message });
 }
