@@ -5,24 +5,27 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fetchSession } from "@/services/authService";
 import { clearSession } from "@/lib/session";
-import { ROUTES, dashboardFor } from "@/lib/routes";
+import useSession from "@/hooks/useSession";
+import { ROUTES } from "@/lib/routes";
 import Realtime from "@/components/Realtime";
 
 const screen = "flex min-h-screen flex-col items-center justify-center gap-3 bg-[#0a0f1c] text-white light:bg-slate-100 light:text-slate-900";
 
 export default function AuthGuard({ role, children }) {
     const router = useRouter();
+    const session = useSession();
+    const [verifiedId, setVerifiedId] = useState(null);
     const [state, setState] = useState("checking"); // checking | ok | offline
 
     const check = useCallback(() => {
-        fetchSession()
+        fetchSession(role)
             .then((user) => {
-                if (user.role !== role) return router.replace(dashboardFor(user.role));
+                setVerifiedId(user.id);
                 setState("ok");
             })
             .catch((e) => {
                 if (e.status === 401) {
-                    clearSession();
+                    clearSession(role);
                     router.replace(ROUTES.login);
                 } else setState("offline");
             });
@@ -30,9 +33,9 @@ export default function AuthGuard({ role, children }) {
 
     useEffect(() => {
         check();
-    }, [check]);
+    }, [check, session?.id]);
 
-    if (state === "ok") return <><Realtime />{children}</>;
+    if (state === "ok" && session?.id === verifiedId && session.role === role) return <><Realtime role={role} />{children}</>;
     if (state === "offline")
         return (
             <div className={screen}>

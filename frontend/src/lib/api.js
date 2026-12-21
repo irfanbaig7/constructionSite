@@ -1,5 +1,5 @@
 
-import { clearSession } from "@/lib/session";
+import { clearSession, roleForPath } from "@/lib/session";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api";
 
@@ -12,7 +12,7 @@ export class ApiError extends Error {
     }
 }
 
-export async function api(path, { method = "GET", body, timeoutMs } = {}) {
+export async function api(path, { method = "GET", body, timeoutMs, role = roleForPath() } = {}) {
     const isForm = body instanceof FormData;
     let res;
     try {
@@ -20,7 +20,10 @@ export async function api(path, { method = "GET", body, timeoutMs } = {}) {
             method,
             credentials: "include",
             signal: AbortSignal.timeout(timeoutMs ?? (isForm || BASE === "/api" ? 120_000 : 30_000)),
-            headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
+            headers: {
+                ...(body && !isForm && { "Content-Type": "application/json" }),
+                ...(role && { "X-SiteProof-Role": role }),
+            },
             body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
         });
     } catch (e) {
@@ -32,10 +35,10 @@ export async function api(path, { method = "GET", body, timeoutMs } = {}) {
 
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && !path.startsWith("/auth/")) {
-        clearSession();
+        clearSession(role);
         // This utility runs outside React, so a full redirect is intentional here.
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign("/login");
+        if (roleForPath() === role) window.location.assign("/login");
     }
     if (!res.ok) throw new ApiError(data.message || "Something went wrong.", res.status);
     return data;

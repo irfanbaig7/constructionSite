@@ -116,3 +116,50 @@ for (const role of ["contractor", "homeowner"]) {
         expect(pageErrors).toEqual([]);
     });
 }
+
+test("contractor and homeowner remain signed in independently in the same browser", async ({ context, page }) => {
+    const users = {
+        contractor: { id: "builder", role: "contractor", name: "Demo Builder", email: "builder@example.test" },
+        homeowner: { id: "owner", role: "homeowner", name: "Demo Owner", email: "owner@example.test" },
+    };
+    const active = new Set();
+    await context.route("**/api/**", async (route) => {
+        const request = route.request();
+        const path = new URL(request.url()).pathname;
+        const role = request.headers()["x-siteproof-role"];
+        if (path === "/api/auth/login") {
+            const user = Object.values(users).find(({ email }) => email === request.postDataJSON().email);
+            active.add(user.role);
+            return route.fulfill({ json: { user } });
+        }
+        if (!active.has(role)) return route.fulfill({ status: 401, json: { message: "Login required." } });
+        if (path === "/api/auth/logout") {
+            active.delete(role);
+            return route.fulfill({ json: { ok: true } });
+        }
+        if (path === "/api/auth/me") return route.fulfill({ json: { user: users[role] } });
+        return route.fulfill({ json: [] });
+    });
+    const owner = await context.newPage();
+    async function loginAs(tab, role) {
+        await tab.goto("/login");
+        await tab.getByLabel("Email").fill(users[role].email);
+        await tab.getByLabel("Password", { exact: true }).fill("FixturePass123");
+        await tab.getByRole("button", { name: /login/i }).click();
+        await expect(tab).toHaveURL(new RegExp(`/${role}/dashboard$`));
+    }
+    async function verifyProfile(tab, role) {
+        await tab.getByRole("button", { name: "Open profile menu" }).click();
+        await expect(tab.getByText(users[role].email, { exact: true })).toBeVisible();
+    }
+    await loginAs(page, "contractor");
+    await loginAs(owner, "homeowner");
+    await page.reload();
+    await owner.reload();
+    await verifyProfile(page, "contractor");
+    await verifyProfile(owner, "homeowner");
+    await owner.getByRole("button", { name: "Logout" }).click();
+    await expect(owner).toHaveURL(/\/login$/);
+    await page.reload();
+    await verifyProfile(page, "contractor");
+});

@@ -1,6 +1,6 @@
 import { Server } from "socket.io";
 import { parseCookie as parse } from "cookie";
-import { authenticateSession } from "./middleware/auth.js";
+import { authenticateCookies } from "./middleware/auth.js";
 import Project from "./models/Project.js";
 import { env } from "./config/env.js";
 
@@ -15,7 +15,7 @@ export function initRealtime(server) {
 
     io.use(async (socket, next) => {
         try {
-            socket.data.session = await authenticateSession(parse(socket.handshake.headers.cookie ?? "").sp_token);
+            socket.data.session = await authenticateCookies(parse(socket.handshake.headers.cookie ?? ""), socket.handshake.auth.role);
             next();
         } catch {
             next(new Error("unauthorized"));

@@ -56,11 +56,11 @@ test("contractor and homeowner release journey", { timeout: 600_000 }, async (t)
         throw new Error("Unexpected provider URL in integration test");
     });
 
-    async function call(path, { cookie, method = "GET", body, expected = 200 } = {}) {
+    async function call(path, { cookie, role, method = "GET", body, expected = 200 } = {}) {
         const form = body instanceof FormData;
         const response = await browserFetch(base + path, {
             method,
-            headers: { Origin: origin, ...(cookie && { Cookie: cookie }), ...(body && !form && { "Content-Type": "application/json" }) },
+            headers: { Origin: origin, ...(cookie && { Cookie: cookie }), ...(role && { "X-SiteProof-Role": role }), ...(body && !form && { "Content-Type": "application/json" }) },
             body: body && !form ? JSON.stringify(body) : body,
         });
         const data = response.headers.get("content-type")?.includes("application/json") ? await response.json() : null;
@@ -84,6 +84,21 @@ test("contractor and homeowner release journey", { timeout: 600_000 }, async (t)
         location: "Demo location", budget: 1000, advance: 100, startDate: "2026-01-01", expectedEnd: "2026-12-01",
     }, 201);
     const projectPath = `/api/projects/${project.id}`;
+    // The browser sends both cookies from either tab; the role selects the session.
+    const shared = `${contractor}; ${owner}`;
+    assert.match(contractor, /^sp_token_contractor=/);
+    assert.match(owner, /^sp_token_homeowner=/);
+    for (const role of ["contractor", "homeowner"]) {
+        const { data } = await call("/api/auth/me", { cookie: shared, role });
+        assert.equal(data.user.role, role);
+        assert.equal(data.user.name, role === "contractor" ? "Demo Contractor" : "Demo Homeowner");
+    }
+    await call("/api/auth/me", { cookie: shared, expected: 401 });
+    await call("/api/auth/me", { cookie: owner, role: "contractor", expected: 401 });
+    await call("/api/workers", { cookie: shared, role: "contractor" });
+    await call("/api/workers", { cookie: shared, role: "homeowner", expected: 403 });
+    assert.deepEqual((await call("/api/projects", { cookie: `${other}; ${owner}`, role: "contractor" })).data, []);
+
     const { cookie: unrelatedOwner } = await signup("Other Homeowner", "other-owner@example.test", "homeowner");
     assert.deepEqual((await get("/api/projects", owner)).data.map(({ id }) => id), [project.id]);
     assert.deepEqual((await get("/api/projects", unrelatedOwner)).data, []);
@@ -131,6 +146,8 @@ test("contractor and homeowner release journey", { timeout: 600_000 }, async (t)
     assert.equal((await get(photoPath, owner)).response.headers.get("content-type"), "image/jpeg");
     await get(photoPath, other, 404);
     await get(photoPath, null, 401);
+    await get(photoPath + "?role=homeowner", `${other}; ${owner}`);
+    await get(photoPath + "?role=contractor", `${other}; ${owner}`, 404);
 
     const payments = `${projectPath}/payment-requests`;
     const requests = await concurrentPost(payments, contractor, [1, 2].map(() => ({ label: "Demo installment", amount: 600 })));
@@ -178,6 +195,10 @@ test("contractor and homeowner release journey", { timeout: 600_000 }, async (t)
     await get("/api/auth/me", owner, 401);
     await get("/api/auth/me", changed);
     const { cookie: fresh } = await post("/api/auth/login", null, { email: "owner@example.test", password: "AReplacement123" });
-    await post("/api/auth/logout", fresh);
+    const both = `${contractor}; ${fresh}`;
+    const logout = await call("/api/auth/logout", { method: "POST", cookie: both, role: "homeowner" });
+    assert.match(logout.response.headers.get("set-cookie"), /^sp_token_homeowner=;/);
+    await call("/api/auth/me", { cookie: both, role: "contractor" });
+    await call("/api/auth/me", { cookie: both, role: "homeowner", expected: 401 });
     await get("/api/auth/me", fresh, 401);
 });

@@ -55,7 +55,7 @@ router.post("/login", limiter, async (req, res) => {
 router.post("/logout", async (req, res) => {
     const id = await revokeSession(req);
     if (id) disconnectSession(id);
-    endSession(res);
+    endSession(req, res);
     res.json({ ok: true });
 });
 

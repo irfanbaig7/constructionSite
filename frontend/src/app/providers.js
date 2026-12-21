@@ -4,9 +4,15 @@ import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider, MutationCache } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
 import { notify } from "@/lib/notify";
-import { getSession, subscribeSession } from "@/lib/session";
+import { usePathname } from "next/navigation";
+import { getSession, subscribeSession, roleForPath } from "@/lib/session";
 
 export default function Providers({ children }) {
+    const role = roleForPath(usePathname());
+    return <WorkspaceProviders key={role ?? "public"} role={role}>{children}</WorkspaceProviders>;
+}
+
+function WorkspaceProviders({ children, role }) {
     const [client] = useState(
         () =>
             new QueryClient({
@@ -22,13 +28,13 @@ export default function Providers({ children }) {
     );
 
     useEffect(() => {
-        let userId = getSession()?.id;
+        let userId = getSession(role)?.id;
         return subscribeSession(() => {
-            const nextId = getSession()?.id;
+            const nextId = getSession(role)?.id;
             if (userId !== nextId) client.clear();
             userId = nextId;
         });
-    }, [client]);
+    }, [client, role]);
 
     return (
         <QueryClientProvider client={client}>
